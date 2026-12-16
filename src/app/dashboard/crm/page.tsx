@@ -8,6 +8,7 @@ import { useTenant } from '@/context/TenantContext';
 import { useMembers } from '@/lib/use-members';
 import { CHANNELS, STAGES, formatIdr, isOpenStage, stageLabel } from '@/lib/crm';
 import { downloadCsv } from '@/lib/csv';
+import { withViewTransition } from '@/lib/motion';
 import { ChannelLabel, Modal, Notice, PageHeader, Segmented, Stat } from '@/components/ui';
 
 interface DealItem {
@@ -106,7 +107,7 @@ export default function CrmPage() {
 
   const updateStage = async (dealId: string, stage: string) => {
     if (!tenant || !canMutateRecords) return;
-    setDeals((rows) => rows.map((d) => (d.id === dealId ? { ...d, stage } : d)));
+    withViewTransition(() => setDeals((rows) => rows.map((d) => (d.id === dealId ? { ...d, stage } : d))));
     const { error: saveError } = await supabase.from('deals').update({ stage }).eq('id', dealId).eq('tenant_id', tenant.id);
     if (saveError) setError(`Tahap gagal diubah: ${saveError.message}`);
     fetchDeals();
@@ -162,7 +163,7 @@ export default function CrmPage() {
     ]);
 
   return (
-    <div className="space-y-5 p-4 md:p-6">
+    <div className="stagger space-y-5 p-4 md:p-6">
       <PageHeader title="Sales CRM" note="Pantau setiap prospek dari chat pertama sampai closing">
         <Segmented options={VIEWS} value={view} onChange={setView} label="Tampilan" />
         <button type="button" onClick={exportDeals} disabled={visible.length === 0} className="btn-secondary">
@@ -182,12 +183,13 @@ export default function CrmPage() {
       )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Pipeline aktif" value={formatIdr(sum(open))} note={`${open.length} prospek berjalan`} />
-        <Stat label="Perkiraan closing" value={formatIdr(forecast)} note="Nilai dikali peluang tiap tahap" />
-        <Stat label="Deal menang" value={formatIdr(sum(won))} note={`${won.length} deal`} />
+        <Stat label="Pipeline aktif" value={sum(open)} format={formatIdr} note={`${open.length} prospek berjalan`} />
+        <Stat label="Perkiraan closing" value={forecast} format={formatIdr} note="Nilai dikali peluang tiap tahap" />
+        <Stat label="Deal menang" value={sum(won)} format={formatIdr} note={`${won.length} deal`} />
         <Stat
           label="Rasio menang"
-          value={closedCount ? `${Math.round((won.length / closedCount) * 100)}%` : '-'}
+          value={closedCount ? (won.length / closedCount) * 100 : null}
+          format={(v) => `${v}%`}
           note={closedCount ? `Dari ${closedCount} deal yang ditutup` : 'Belum ada deal yang ditutup'}
         />
       </div>
@@ -216,7 +218,7 @@ export default function CrmPage() {
       </div>
 
       {view === 'kanban' ? (
-        <div className="-mx-4 flex items-start gap-3 overflow-x-auto px-4 pb-4 md:-mx-6 md:px-6">
+        <div key="kanban" className="-mx-4 flex items-start gap-3 overflow-x-auto px-4 pb-4 md:-mx-6 md:px-6">
           {STAGES.map((stage, index) => {
             const items = visible.filter((d) => d.stage === stage.id);
             const previous = STAGES[index - 1];
@@ -253,6 +255,7 @@ export default function CrmPage() {
                   {items.map((d) => (
                     <article
                       key={d.id}
+                      style={{ viewTransitionName: `deal-${d.id}` }}
                       draggable={canMutateRecords}
                       onDragStart={(e) => e.dataTransfer.setData('deal_id', d.id)}
                       className={`rounded-lg border border-line bg-white p-3 shadow-card transition-colors duration-150 hover:border-[#cdd1d9] ${
@@ -296,7 +299,7 @@ export default function CrmPage() {
           })}
         </div>
       ) : (
-        <div className="card overflow-x-auto">
+        <div key="table" className="card overflow-x-auto">
           <table className="w-full">
             <thead className="border-b border-line">
               <tr>

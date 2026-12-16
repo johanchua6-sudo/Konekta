@@ -3,6 +3,7 @@
 import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { CHANNELS } from '@/lib/crm';
+import { useActiveBox, useTween } from '@/lib/motion';
 
 export function PageHeader({ title, note, children }: { title: string; note?: React.ReactNode; children?: React.ReactNode }) {
   return (
@@ -16,11 +17,20 @@ export function PageHeader({ title, note, children }: { title: string; note?: Re
   );
 }
 
-export function Stat({ label, value, note }: { label: string; value: string; note: string }) {
+interface StatProps {
+  label: string;
+  /** A missing value shows a dash, for figures that cannot be calculated yet. */
+  value: number | null;
+  format?: (value: number) => string;
+  note: string;
+}
+
+export function Stat({ label, value, format = String, note }: StatProps) {
+  const shown = useTween(value ?? 0);
   return (
     <div className="card p-4">
       <div className="text-[13px] text-ink-2">{label}</div>
-      <div className="mt-2 whitespace-nowrap text-base font-semibold tabular-nums leading-7 sm:text-2xl sm:leading-8">{value}</div>
+      <div className="mt-2 whitespace-nowrap text-base font-semibold tabular-nums leading-7 sm:text-2xl sm:leading-8">{value === null ? '-' : format(Math.round(shown))}</div>
       <div className="mt-1 text-xs text-ink-3">{note}</div>
     </div>
   );
@@ -44,7 +54,7 @@ export function Notice({ tone = 'info', children, onClose }: { tone?: 'info' | '
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
-      className={`flex items-start justify-between gap-3 rounded-lg border px-3 py-2 text-[13px] leading-5 ${
+      className={`anim-rise flex items-start justify-between gap-3 rounded-lg border px-3 py-2 text-[13px] leading-5 ${
         tone === 'error' ? 'border-brand/25 bg-brand-soft text-brand-dark' : 'border-line bg-white text-ink'
       }`}
     >
@@ -69,16 +79,24 @@ export function Segmented<T extends string>({
   onChange: (id: T) => void;
   label: string;
 }) {
+  const { ref, box } = useActiveBox<HTMLDivElement>('[aria-pressed="true"]', value);
   return (
-    <div role="group" aria-label={label} className="flex rounded-lg bg-[#e9ebef] p-1">
+    <div ref={ref} role="group" aria-label={label} className="relative flex rounded-lg bg-[#e9ebef] p-1">
+      {box && (
+        <span
+          aria-hidden="true"
+          className="glide absolute inset-x-0 inset-y-1 bg-white"
+          style={{ clipPath: `inset(0 ${box.right}px 0 ${box.left}px round 4px)` }}
+        />
+      )}
       {options.map((option) => (
         <button
           key={option.id}
           type="button"
           aria-pressed={option.id === value}
           onClick={() => onChange(option.id)}
-          className={`h-7 flex-1 whitespace-nowrap rounded px-3 text-xs font-medium transition-colors duration-150 ${
-            option.id === value ? 'bg-white text-ink shadow-card' : 'text-ink-2 hover:text-ink'
+          className={`relative h-7 flex-1 whitespace-nowrap rounded px-3 text-xs font-medium transition-colors duration-150 ${
+            option.id === value ? 'text-ink' : 'text-ink-2 hover:text-ink'
           }`}
         >
           {option.label}

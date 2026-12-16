@@ -84,7 +84,7 @@ export default function AnalyticsPage() {
   }));
 
   return (
-    <div className="space-y-5 p-4 md:p-6">
+    <div className="stagger space-y-5 p-4 md:p-6">
       <PageHeader
         title="Analitik"
         note={
@@ -101,14 +101,14 @@ export default function AnalyticsPage() {
       )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Percakapan aktif" value={String(openChats.length)} note={`${contactCount} kontak tersimpan`} />
+        <Stat label="Percakapan aktif" value={openChats.length} note={`${contactCount} kontak tersimpan`} />
         <Stat
           label="Lewat batas balas"
-          value={String(lateChats.length)}
+          value={lateChats.length}
           note={openChats.length ? `Dari ${openChats.length} percakapan aktif` : 'Tidak ada percakapan aktif'}
         />
-        <Stat label="Pipeline aktif" value={formatIdr(sum(openDeals))} note={`${openDeals.length} prospek berjalan`} />
-        <Stat label="Deal menang" value={formatIdr(sum(wonDeals))} note={`${wonDeals.length} deal`} />
+        <Stat label="Pipeline aktif" value={sum(openDeals)} format={formatIdr} note={`${openDeals.length} prospek berjalan`} />
+        <Stat label="Deal menang" value={sum(wonDeals)} format={formatIdr} note={`${wonDeals.length} deal`} />
       </div>
 
       <div className="grid gap-5 lg:grid-cols-3">
@@ -118,7 +118,7 @@ export default function AnalyticsPage() {
             {topOpen ? `Nilai terbesar yang masih berjalan ada di tahap ${topOpen.label}` : 'Belum ada deal yang berjalan'}
           </p>
           <ul className="mt-6 grid h-64 grid-cols-6 gap-2 border-b border-line sm:gap-4">
-            {stages.map((s) => (
+            {stages.map((s, i) => (
               <li
                 key={s.id}
                 tabIndex={0}
@@ -129,12 +129,13 @@ export default function AnalyticsPage() {
                   {formatIdr(s.total)}
                   <span className="block text-nav-muted">{s.count} deal</span>
                 </span>
-                <span className="mb-2 whitespace-nowrap text-[11px] tabular-nums text-ink-2 sm:text-xs">{s.total ? formatIdrShort(s.total) : '0'}</span>
+                <span key={`label-${loadedAt}`} className="anim-fade mb-2 whitespace-nowrap text-[11px] tabular-nums text-ink-2 sm:text-xs">{s.total ? formatIdrShort(s.total) : '0'}</span>
                 <span
-                  className={`w-full max-w-14 rounded-t transition-opacity duration-150 group-hover:opacity-80 ${
+                  key={`bar-${loadedAt}`}
+                  className={`anim-grow-y w-full max-w-14 rounded-t transition-opacity duration-150 group-hover:opacity-80 ${
                     s.id === topOpen?.id ? 'bg-brand' : 'bg-[#aab1bd]'
                   }`}
-                  style={{ height: `${(s.total / maxStage) * 80}%`, minHeight: s.total ? 4 : 0 }}
+                  style={{ height: `${(s.total / maxStage) * 80}%`, minHeight: s.total ? 4 : 0, animationDelay: `${i * 50}ms` }}
                 />
               </li>
             ))}
@@ -163,7 +164,7 @@ export default function AnalyticsPage() {
                     </span>
                   </div>
                   <div className="mt-2 h-1 rounded bg-raised">
-                    <div className="h-full rounded bg-ink" style={{ width: `${share}%` }} />
+                    <div key={loadedAt} className="anim-grow-x h-full rounded bg-ink" style={{ width: `${share}%` }} />
                   </div>
                 </li>
               );
