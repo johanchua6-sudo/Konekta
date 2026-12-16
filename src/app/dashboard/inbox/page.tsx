@@ -161,27 +161,19 @@ export default function OmnichannelInboxPage() {
   const handleSimulateIncoming = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!tenant) return;
-    await fetch('/api/webhooks/whatsapp', {
+    const res = await fetch('/api/messages/simulate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        entry: [
-          {
-            changes: [
-              {
-                value: {
-                  tenant_id: tenant.id,
-                  contacts: [{ profile: { name: simName } }],
-                  messages: [{ id: `wamid.${Date.now()}`, from: simPhone, type: 'text', text: { body: simText } }],
-                },
-              },
-            ],
-          },
-        ],
-      }),
+      body: JSON.stringify({ tenantId: tenant.id, name: simName, phone: simPhone, text: simText }),
     });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      setSimOpen(false);
+      setToast(data?.error || 'Simulasi pesan gagal.');
+      return;
+    }
     setSimOpen(false);
-    setToast('Pesan masuk berhasil disimulasikan lewat webhook!');
+    setToast('Pesan masuk berhasil disimulasikan!');
     loadConversations();
     loadMessages();
   };
@@ -409,7 +401,7 @@ export default function OmnichannelInboxPage() {
             onSubmit={handleSimulateIncoming}
             className="w-full max-w-md rounded-2xl bg-[#13161C] border border-white/10 p-5 space-y-3.5 text-xs"
           >
-            <h3 className="text-sm font-bold text-white">Simulate Incoming WhatsApp Webhook</h3>
+            <h3 className="text-sm font-bold text-white">Simulate Incoming WhatsApp Message</h3>
             <input
               type="text"
               required
@@ -442,7 +434,7 @@ export default function OmnichannelInboxPage() {
                 Cancel
               </button>
               <button type="submit" className="px-4 py-2 rounded-lg bg-emerald-600 text-white font-semibold">
-                Trigger Webhook
+                Simulate Message
               </button>
             </div>
           </form>

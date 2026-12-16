@@ -1,11 +1,15 @@
 import { NextResponse } from 'next/server';
 import { createAdminSupabase } from '@/lib/supabase/admin';
+import { isSecretMatch } from '@/lib/webhook-auth';
 
 export async function POST(req: Request) {
-  const secretHeader = req.headers.get('x-webhook-secret');
   const expectedSecret = process.env.META_LEADS_WEBHOOK_SECRET;
 
-  if (expectedSecret && secretHeader && secretHeader !== expectedSecret) {
+  if (!expectedSecret) {
+    console.error('META_LEADS_WEBHOOK_SECRET is not configured; rejecting lead webhook');
+    return NextResponse.json({ error: 'Webhook is not configured' }, { status: 503 });
+  }
+  if (!isSecretMatch(req.headers.get('x-webhook-secret'), expectedSecret)) {
     return NextResponse.json({ error: 'Invalid webhook secret' }, { status: 401 });
   }
 

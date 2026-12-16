@@ -133,6 +133,7 @@ export default function SettingsPage() {
             <div className="text-sky-400">
               Meta Leads: {appOrigin}/api/webhooks/meta-leads?tenant_id={tenant?.id}
             </div>
+            <div className="text-slate-400">Header wajib Meta Leads: x-webhook-secret</div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
