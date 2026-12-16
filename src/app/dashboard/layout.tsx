@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { BarChart3, ChevronDown, Kanban, LogOut, Megaphone, MessagesSquare, Plus, Settings } from 'lucide-react';
 import { TenantProvider, useTenant } from '@/context/TenantContext';
 import { KonektaLogo } from '@/components/KonektaLogo';
 import { createClient } from '@/lib/supabase/client';
+import { useActiveBox } from '@/lib/motion';
 
 const NAV_ITEMS = [
   { href: '/dashboard/inbox', label: 'Inbox', icon: MessagesSquare },
@@ -16,6 +17,50 @@ const NAV_ITEMS = [
   { href: '/dashboard/settings', label: 'Pengaturan', icon: Settings },
 ];
 
+/** Menu row where the active surface and the red cut glide to the selected page. */
+function NavRow({ pathname, unread, className }: { pathname: string; unread: number; className: string }) {
+  const { ref, box } = useActiveBox<HTMLElement>('[aria-current]', pathname);
+
+  return (
+    <nav ref={ref} aria-label="Navigasi utama" className={`relative w-max gap-1 ${className}`}>
+      {box && (
+        <>
+          <span
+            aria-hidden="true"
+            className="glide absolute inset-0 bg-nav-raised"
+            style={{ clipPath: `inset(0 ${box.right}px 0 ${box.left}px round 8px)` }}
+          />
+          <span aria-hidden="true" className="glide pointer-events-none absolute bottom-0 left-0" style={{ transform: `translateX(${box.center - 10}px)` }}>
+            <span className="block h-1 w-5 -skew-x-[18deg] bg-brand" />
+          </span>
+        </>
+      )}
+      {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+        const active = pathname === href;
+        return (
+          <Link
+            key={href}
+            href={href}
+            aria-current={active ? 'page' : undefined}
+            className={`relative flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 text-[13px] font-medium transition-colors duration-150 ${
+              active ? 'text-white' : 'text-nav-muted hover:text-white'
+            }`}
+          >
+            <Icon size={16} strokeWidth={1.5} aria-hidden="true" />
+            {label}
+            {href === '/dashboard/inbox' && unread > 0 && (
+              <span key={unread} className="anim-pop rounded bg-brand px-1.5 text-xs font-medium tabular-nums leading-5 text-white">
+                {unread}
+                <span className="sr-only"> pesan belum dibaca</span>
+              </span>
+            )}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
 function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -23,12 +68,13 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
   const { tenant, role, workspaces, switchWorkspace, userEmail } = useTenant();
   const [menuOpen, setMenuOpen] = useState(false);
   const [unread, setUnread] = useState(0);
-  const mobileNavRef = useRef<HTMLElement>(null);
   const tenantId = tenant?.id;
 
   // Keep the active item visible in the horizontally scrolling mobile menu.
   useEffect(() => {
-    mobileNavRef.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    document
+      .querySelector('#mobile-nav [aria-current]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
   }, [pathname, tenantId]);
 
   const loadUnread = useCallback(async () => {
@@ -78,34 +124,6 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
     router.replace('/login');
   };
 
-  const navLinks = (
-    <>
-      {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-        const active = pathname === href;
-        return (
-          <Link
-            key={href}
-            href={href}
-            aria-current={active ? 'page' : undefined}
-            className={`relative flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 text-[13px] font-medium transition-colors duration-150 ${
-              active ? 'bg-nav-raised text-white' : 'text-nav-muted hover:bg-white/5 hover:text-white'
-            }`}
-          >
-            {active && <span className="cut bottom-0 left-1/2 h-1 w-5 -translate-x-1/2" />}
-            <Icon size={16} strokeWidth={1.5} aria-hidden="true" />
-            {label}
-            {href === '/dashboard/inbox' && unread > 0 && (
-              <span className="rounded bg-brand px-1.5 text-xs font-medium tabular-nums leading-5 text-white">
-                {unread}
-                <span className="sr-only"> pesan belum dibaca</span>
-              </span>
-            )}
-          </Link>
-        );
-      })}
-    </>
-  );
-
   return (
     <div className="flex h-dvh flex-col">
       <header className="z-30 shrink-0 bg-nav text-white">
@@ -114,9 +132,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
             <KonektaLogo on="dark" />
           </Link>
 
-          <nav aria-label="Navigasi utama" className="hidden items-center gap-1 lg:flex">
-            {navLinks}
-          </nav>
+          <NavRow pathname={pathname} unread={unread} className="hidden lg:flex" />
 
           <div className="relative min-w-0">
             <button
@@ -133,7 +149,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
             {menuOpen && (
               <>
                 <button type="button" aria-label="Tutup menu" tabIndex={-1} onClick={() => setMenuOpen(false)} className="fixed inset-0 z-40 cursor-default" />
-                <div className="absolute right-0 top-11 z-50 w-72 rounded-xl border border-line bg-white p-2 text-ink shadow-float">
+                <div className="anim-pop absolute right-0 top-11 z-50 w-72 origin-top-right rounded-xl border border-line bg-white p-2 text-ink shadow-float">
                   <div className="px-2 pb-2 pt-1">
                     <div className="truncate text-[13px] font-medium">{userEmail}</div>
                     <div className="mt-0.5 text-xs capitalize text-ink-3">
@@ -174,12 +190,13 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
             )}
           </div>
         </div>
-        <nav ref={mobileNavRef} aria-label="Navigasi utama" className="flex gap-1 overflow-x-auto border-t border-white/10 px-2 py-2 lg:hidden">
-          {navLinks}
-        </nav>
+        <div id="mobile-nav" className="overflow-x-auto border-t border-white/10 px-2 py-2 lg:hidden">
+          <NavRow pathname={pathname} unread={unread} className="flex" />
+        </div>
       </header>
 
-      <main key={tenant.id} className="min-h-0 flex-1 overflow-y-auto">
+      {/* The key restarts the entrance and the scroll position on every page. */}
+      <main key={`${tenant.id}${pathname}`} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         {children}
       </main>
     </div>
