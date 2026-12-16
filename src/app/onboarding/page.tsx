@@ -56,7 +56,7 @@ export default function OnboardingPage() {
   };
 
   return (
-    <main className="mx-auto min-h-dvh max-w-xl px-4 py-8 sm:py-12">
+    <main className="stagger mx-auto min-h-dvh max-w-xl px-4 py-8 sm:py-12">
       <KonektaLogo />
       <h1 className="mt-10 text-[28px] font-semibold leading-9">Siapkan workspace</h1>
       <p className="mt-2 text-sm leading-[22px] text-ink-2">Semua paket dimulai dengan trial 14 hari dan bisa diganti kapan saja</p>

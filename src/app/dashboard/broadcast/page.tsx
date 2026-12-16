@@ -194,7 +194,7 @@ export default function BroadcastPage() {
     ]);
 
   return (
-    <div className="space-y-5 p-4 md:p-6">
+    <div className="stagger space-y-5 p-4 md:p-6">
       <PageHeader title="Kontak & broadcast" note="Kelompokkan kontak dengan tag, lalu siapkan pesan WhatsApp untuk mereka">
         {canMutateRecords && (
           <label className="btn-secondary cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand">

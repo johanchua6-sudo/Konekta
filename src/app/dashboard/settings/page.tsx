@@ -123,7 +123,7 @@ export default function SettingsPage() {
   const seatLimit = tenant ? PLAN_LIMITS[tenant.plan_tier].seats : 0;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5 p-4 md:p-6">
+    <div className="stagger mx-auto max-w-5xl space-y-5 p-4 md:p-6">
       <PageHeader title="Pengaturan">
         <Segmented options={TABS} value={tab} onChange={setTab} label="Bagian pengaturan" />
       </PageHeader>
@@ -180,7 +180,7 @@ export default function SettingsPage() {
       )}
 
       {tab === 'team' && (
-        <section className="card">
+        <section key="team" className="card">
           <div className="flex items-center justify-between border-b border-line p-5">
             <h2 className="text-base font-semibold">Anggota tim</h2>
             <span className="text-[13px] tabular-nums text-ink-3">
