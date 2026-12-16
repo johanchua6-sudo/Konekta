@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { useTenant, PlanTier, MemberRole } from '@/context/TenantContext';
+import { PLAN_LIMITS, useTenant, PlanTier, MemberRole } from '@/context/TenantContext';
+import { Notice, PageHeader, Segmented } from '@/components/ui';
 
 interface MemberItem {
   id: string;
@@ -11,6 +12,20 @@ interface MemberItem {
   invited_email: string | null;
   profiles?: { email: string } | { email: string }[] | null;
 }
+
+const TABS = [
+  { id: 'channels', label: 'Channel' },
+  { id: 'team', label: 'Tim' },
+  { id: 'billing', label: 'Paket' },
+] as const;
+
+const PLANS = [
+  { tier: 'starter', name: 'Starter', price: 'Rp 499.000', features: ['3 anggota tim', '3 kampanye broadcast'] },
+  { tier: 'pro', name: 'Pro', price: 'Rp 1.490.000', features: ['15 anggota tim', '50 kampanye broadcast', 'draf balasan AI'] },
+  { tier: 'enterprise', name: 'Enterprise', price: 'Rp 4.990.000', features: ['500 anggota tim', '10.000 kampanye broadcast', 'draf balasan AI'] },
+] as const;
+
+const MEMBER_STATUS: Record<string, string> = { active: 'Aktif', invited: 'Menunggu pendaftaran' };
 
 export default function SettingsPage() {
   const [supabase] = useState(() => createClient());
@@ -25,7 +40,10 @@ export default function SettingsPage() {
   const [members, setMembers] = useState<MemberItem[]>([]);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<MemberRole>('agent');
-  const [statusMsg, setStatusMsg] = useState('');
+  const [notice, setNotice] = useState<{ tone: 'info' | 'error'; text: string } | null>(null);
+
+  const report = (error: { message: string } | null, success: string) =>
+    setNotice(error ? { tone: 'error', text: `Gagal disimpan: ${error.message}` } : { tone: 'info', text: success });
 
   const loadSettings = useCallback(async () => {
     if (!tenant) return;
@@ -65,219 +83,171 @@ export default function SettingsPage() {
       },
       is_active: true,
     };
-    if (channelId) {
-      await supabase.from('channels').update(payload).eq('id', channelId);
-    } else {
-      await supabase.from('channels').insert(payload);
-    }
-    setStatusMsg('Konfigurasi channel WhatsApp berhasil disimpan.');
+    const { error } = channelId
+      ? await supabase.from('channels').update(payload).eq('id', channelId)
+      : await supabase.from('channels').insert(payload);
+    report(error, 'Koneksi WhatsApp tersimpan.');
+    loadSettings();
   };
 
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!tenant || !canManageTeam || !inviteEmail.trim()) return;
-    await supabase.from('tenant_members').insert({
+    const { error } = await supabase.from('tenant_members').insert({
       tenant_id: tenant.id,
       invited_email: inviteEmail.trim().toLowerCase(),
       role: inviteRole,
       status: 'invited',
     });
-    setInviteEmail('');
-    setStatusMsg('Undangan anggota tim tercatat. Akun akan aktif otomatis saat email tersebut mendaftar.');
+    if (!error) setInviteEmail('');
+    report(error, 'Undangan tercatat. Minta rekan Anda mendaftar dengan email tersebut, akunnya akan aktif otomatis.');
     loadSettings();
   };
 
   const handleUpgradePlan = async (nextTier: PlanTier, gateway: 'Midtrans' | 'Xendit') => {
     if (!tenant || !canManageBilling) return;
-    await supabase
+    const { error } = await supabase
       .from('tenants')
       .update({ plan_tier: nextTier, subscription_status: 'active' })
       .eq('id', tenant.id);
-    setStatusMsg(`Simulasi checkout ${gateway} berhasil! Paket workspace diperbarui ke ${nextTier.toUpperCase()}.`);
+    report(error, `Simulasi pembayaran ${gateway} selesai. Paket sekarang ${PLANS.find((p) => p.tier === nextTier)?.name}.`);
     await refreshWorkspaces();
   };
 
-  const appOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://your-domain.com';
+  const appOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+  const webhooks = [
+    { label: 'Webhook WhatsApp', value: `${appOrigin}/api/webhooks/whatsapp` },
+    { label: 'Webhook Meta Leads', value: `${appOrigin}/api/webhooks/meta-leads?tenant_id=${tenant?.id}` },
+    { label: 'Header wajib Meta Leads', value: 'x-webhook-secret' },
+  ];
+  const seatLimit = tenant ? PLAN_LIMITS[tenant.plan_tier].seats : 0;
 
   return (
-    <div className="p-6 space-y-6 max-w-5xl text-xs">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <h1 className="text-xl font-bold text-white">Workspace Settings & RBAC</h1>
-        <div className="inline-flex rounded-xl bg-[#13161C] border border-white/10 p-1 gap-1">
-          {(['channels', 'team', 'billing'] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setTab(t)}
-              className={`px-3 py-1.5 rounded-lg font-semibold capitalize ${
-                tab === t ? 'bg-red-600 text-white' : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
-      </div>
+    <div className="mx-auto max-w-5xl space-y-5 p-4 md:p-6">
+      <PageHeader title="Pengaturan">
+        <Segmented options={TABS} value={tab} onChange={setTab} label="Bagian pengaturan" />
+      </PageHeader>
 
-      {statusMsg && (
-        <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
-          {statusMsg}
-        </div>
+      {notice && (
+        <Notice tone={notice.tone} onClose={() => setNotice(null)}>
+          {notice.text}
+        </Notice>
       )}
 
       {tab === 'channels' && (
-        <form onSubmit={saveChannel} className="p-5 rounded-2xl bg-[#13161C] border border-white/10 space-y-4">
-          <div className="p-3.5 rounded-xl bg-[#0B0D11] border border-white/10 space-y-1.5 font-mono text-[11px]">
-            <div className="text-slate-400 font-sans font-semibold">Webhook Endpoints Tenant Ini:</div>
-            <div className="text-emerald-400">WhatsApp: {appOrigin}/api/webhooks/whatsapp</div>
-            <div className="text-sky-400">
-              Meta Leads: {appOrigin}/api/webhooks/meta-leads?tenant_id={tenant?.id}
-            </div>
-            <div className="text-slate-400">Header wajib Meta Leads: x-webhook-secret</div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <>
+          <form onSubmit={saveChannel} className="card space-y-5 p-5">
             <div>
-              <label className="block text-slate-300 mb-1">WhatsApp Phone Number ID</label>
-              <input
-                type="text"
-                value={phoneNumberId}
-                onChange={(e) => setPhoneNumberId(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-[#0B0D11] border border-white/10 text-white font-mono"
-              />
+              <h2 className="text-base font-semibold">WhatsApp Cloud API</h2>
+              <p className="mt-1 text-[13px] text-ink-2">Ambil kedua nilai ini dari Meta Developer Portal</p>
             </div>
-            <div>
-              <label className="block text-slate-300 mb-1">Meta Permanent Access Token</label>
-              <input
-                type="password"
-                value={accessToken}
-                onChange={(e) => setAccessToken(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-[#0B0D11] border border-white/10 text-white font-mono"
-              />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block">
+                <span className="label">Phone number ID</span>
+                <input value={phoneNumberId} disabled={!canManageTeam} onChange={(e) => setPhoneNumberId(e.target.value)} className="field tabular-nums" />
+              </label>
+              <label className="block">
+                <span className="label">Permanent access token</span>
+                <input type="password" autoComplete="off" value={accessToken} disabled={!canManageTeam} onChange={(e) => setAccessToken(e.target.value)} className="field" />
+              </label>
             </div>
-          </div>
+            <label className="flex cursor-pointer items-start gap-3 text-[13px] leading-5">
+              <input type="checkbox" checked={aiAutoReply} disabled={!canManageTeam} onChange={(e) => setAiAutoReply(e.target.checked)} className="mt-0.5 h-4 w-4 accent-ink" />
+              <span>
+                Balas pesan masuk otomatis dengan AI
+                <span className="block text-ink-3">Gemini menulis dan mengirim balasan tanpa menunggu tim</span>
+              </span>
+            </label>
+            <div className="flex justify-end border-t border-line pt-4">
+              <button type="submit" disabled={!canManageTeam} className="btn-primary">
+                Simpan koneksi
+              </button>
+            </div>
+          </form>
 
-          <label className="flex items-center gap-2 text-slate-200 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={aiAutoReply}
-              onChange={(e) => setAiAutoReply(e.target.checked)}
-            />
-            <span>Aktifkan Auto-Chatbot Gemini AI (`gemini-3.5-flash-lite`) saat pesan WhatsApp masuk</span>
-          </label>
-
-          <button
-            type="submit"
-            disabled={!canManageTeam}
-            className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white font-semibold"
-          >
-            Simpan Kredensial Channel
-          </button>
-        </form>
+          <section className="card">
+            <h2 className="border-b border-line p-5 text-base font-semibold">Alamat webhook</h2>
+            <dl className="divide-y divide-line">
+              {webhooks.map((item) => (
+                <div key={item.label} className="gap-4 px-5 py-3 text-[13px] sm:flex">
+                  <dt className="shrink-0 text-ink-3 sm:w-48">{item.label}</dt>
+                  <dd className="mt-1 select-all break-all sm:mt-0">{item.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        </>
       )}
 
       {tab === 'team' && (
-        <div className="space-y-4">
+        <section className="card">
+          <div className="flex items-center justify-between border-b border-line p-5">
+            <h2 className="text-base font-semibold">Anggota tim</h2>
+            <span className="text-[13px] tabular-nums text-ink-3">
+              {members.length} dari {seatLimit}
+            </span>
+          </div>
           {canManageTeam && (
-            <form
-              onSubmit={handleInvite}
-              className="p-5 rounded-2xl bg-[#13161C] border border-white/10 flex flex-col sm:flex-row gap-3"
-            >
-              <input
-                type="email"
-                required
-                value={inviteEmail}
-                onChange={(e) => setInviteEmail(e.target.value)}
-                placeholder="email.rekan@perusahaan.co.id"
-                className="flex-1 px-3 py-2 rounded-lg bg-[#0B0D11] border border-white/10 text-white"
-              />
-              <select
-                value={inviteRole}
-                onChange={(e) => setInviteRole(e.target.value as MemberRole)}
-                className="px-3 py-2 rounded-lg bg-[#0B0D11] border border-white/10 text-white"
-              >
+            <form onSubmit={handleInvite} className="flex flex-col gap-2 border-b border-line p-5 sm:flex-row">
+              <input required type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} aria-label="Email rekan" placeholder="nama@perusahaan.co.id" className="field" />
+              <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as MemberRole)} aria-label="Peran" className="field sm:w-36">
                 <option value="admin">Admin</option>
                 <option value="agent">Agent</option>
                 <option value="viewer">Viewer</option>
               </select>
-              <button type="submit" className="px-4 py-2 rounded-lg bg-red-600 text-white font-semibold">
-                Invite Member
+              <button type="submit" className="btn-primary">
+                Undang
               </button>
             </form>
           )}
-
-          <div className="rounded-2xl bg-[#13161C] border border-white/10 divide-y divide-white/5">
+          <div className="divide-y divide-line">
             {members.map((m) => {
-              const prof = Array.isArray(m.profiles) ? m.profiles[0] : m.profiles;
+              const profile = Array.isArray(m.profiles) ? m.profiles[0] : m.profiles;
               return (
-                <div key={m.id} className="p-4 flex items-center justify-between">
-                  <div>
-                    <div className="font-semibold text-white">
-                      {prof?.email || m.invited_email || 'Member'}
-                    </div>
-                    <div className="text-[11px] text-slate-400">Status: {m.status}</div>
+                <div key={m.id} className="flex items-center justify-between gap-4 px-5 py-3">
+                  <div className="min-w-0">
+                    <div className="truncate text-[13px] font-medium">{profile?.email || m.invited_email || 'Anggota'}</div>
+                    <div className="mt-0.5 text-xs text-ink-3">{MEMBER_STATUS[m.status] || m.status}</div>
                   </div>
-                  <span className="px-2.5 py-1 rounded bg-white/5 border border-white/10 uppercase font-bold text-[10px]">
-                    {m.role}
-                  </span>
+                  <span className="text-[13px] capitalize text-ink-2">{m.role}</span>
                 </div>
               );
             })}
           </div>
-        </div>
+        </section>
       )}
 
       {tab === 'billing' && (
-        <div className="space-y-4">
-          <div className="p-5 rounded-2xl bg-[#13161C] border border-white/10 space-y-2">
-            <div className="text-sm font-bold text-white">
-              Paket Aktif: <span className="uppercase text-red-400">{tenant?.plan_tier}</span> ({tenant?.subscription_status})
-            </div>
-            <div className="text-slate-400">
-              Kapasitas Kursi Tim Terpakai: {members.length} kursi
-            </div>
-            <div className="w-full h-2 rounded-full bg-[#0B0D11] overflow-hidden">
-              <div
-                className="h-full bg-red-500"
-                style={{ width: `${Math.min(100, (members.length / 15) * 100)}%` }}
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {(
-              [
-                { tier: 'starter', name: 'Starter', price: 'Rp 499.000 / bln', desc: '3 Seats • 3 Broadcasts' },
-                { tier: 'pro', name: 'Pro', price: 'Rp 1.490.000 / bln', desc: '15 Seats • Gemini AI Draft & Bot' },
-                { tier: 'enterprise', name: 'Enterprise', price: 'Rp 4.990.000 / bln', desc: '500 Seats • Custom SLA' },
-              ] as const
-            ).map((p) => (
-              <div key={p.tier} className="p-5 rounded-2xl bg-[#13161C] border border-white/10 space-y-3">
-                <div className="text-sm font-bold text-white">{p.name}</div>
-                <div className="text-lg font-bold text-red-400">{p.price}</div>
-                <div className="text-slate-400">{p.desc}</div>
-                <div className="flex gap-2 pt-2">
-                  <button
-                    type="button"
-                    disabled={!canManageBilling}
-                    onClick={() => handleUpgradePlan(p.tier, 'Midtrans')}
-                    className="flex-1 py-2 rounded-lg bg-red-600 hover:bg-red-500 disabled:opacity-40 text-white font-semibold"
-                  >
-                    Midtrans
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!canManageBilling}
-                    onClick={() => handleUpgradePlan(p.tier, 'Xendit')}
-                    className="flex-1 py-2 rounded-lg bg-white/10 hover:bg-white/15 disabled:opacity-40 text-white font-semibold"
-                  >
-                    Xendit
-                  </button>
+        <>
+          <Notice>Pembayaran masih simulasi. Memilih paket langsung mengubah workspace tanpa menagih biaya.</Notice>
+          <section className="card divide-y divide-line">
+            {PLANS.map((plan) => {
+              const current = tenant?.plan_tier === plan.tier;
+              return (
+                <div key={plan.tier} className="relative flex flex-col gap-4 p-5 md:flex-row md:items-center">
+                  {current && <span className="cut left-2 top-6 h-5" />}
+                  <div className="md:w-48">
+                    <h2 className="text-base font-semibold">{plan.name}</h2>
+                    <div className="mt-1 text-[13px] tabular-nums text-ink-2">{plan.price} per bulan</div>
+                  </div>
+                  <p className="flex-1 text-[13px] leading-5 text-ink-2">{plan.features.join(', ')}</p>
+                  {current && tenant?.subscription_status === 'active' ? (
+                    <span className="text-[13px] font-medium">Paket saat ini</span>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      {current && <span className="mr-2 text-[13px] text-ink-3">Masa trial</span>}
+                      {(['Midtrans', 'Xendit'] as const).map((gateway) => (
+                        <button key={gateway} type="button" disabled={!canManageBilling} onClick={() => handleUpgradePlan(plan.tier, gateway)} className="btn-secondary">
+                          {gateway}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              </div>
-            ))}
-          </div>
-        </div>
+              );
+            })}
+          </section>
+        </>
       )}
     </div>
   );

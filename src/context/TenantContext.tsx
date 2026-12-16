@@ -36,7 +36,7 @@ interface TenantContextValue {
   isWithinPlanLimit: (feature: 'broadcast' | 'seats' | 'ai_draft', currentUsage?: number) => boolean;
 }
 
-const PLAN_LIMITS: Record<PlanTier, { broadcast: number; seats: number; ai_draft: boolean }> = {
+export const PLAN_LIMITS: Record<PlanTier, { broadcast: number; seats: number; ai_draft: boolean }> = {
   starter: { broadcast: 3, seats: 3, ai_draft: false },
   pro: { broadcast: 50, seats: 15, ai_draft: true },
   enterprise: { broadcast: 10000, seats: 500, ai_draft: true },

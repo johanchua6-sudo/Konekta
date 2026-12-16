@@ -3,6 +3,13 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { KonektaLogo } from '@/components/KonektaLogo';
+import { Notice } from '@/components/ui';
+
+const PLANS = [
+  { id: 'starter', name: 'Starter', price: 'Rp 499.000', note: '3 anggota, tanpa AI' },
+  { id: 'pro', name: 'Pro', price: 'Rp 1.490.000', note: '15 anggota, draf balasan AI' },
+  { id: 'enterprise', name: 'Enterprise', price: 'Rp 4.990.000', note: '500 anggota, draf balasan AI' },
+] as const;
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -49,113 +56,67 @@ export default function OnboardingPage() {
   };
 
   return (
-    <main className="min-h-screen bg-[#0B0D11] flex items-center justify-center p-4">
-      <div className="w-full max-w-xl bg-[#13161C] border border-white/10 rounded-2xl p-7 space-y-6">
-        <div className="flex items-center justify-between">
-          <KonektaLogo />
-          <span className="text-[11px] px-2.5 py-1 rounded-full bg-red-500/15 text-red-300 border border-red-500/30 font-medium">
-            14-Day Pro Trial Active
-          </span>
+    <main className="mx-auto min-h-dvh max-w-xl px-4 py-8 sm:py-12">
+      <KonektaLogo />
+      <h1 className="mt-10 text-[28px] font-semibold leading-9">Siapkan workspace</h1>
+      <p className="mt-2 text-sm leading-[22px] text-ink-2">Semua paket dimulai dengan trial 14 hari dan bisa diganti kapan saja</p>
+
+      <form onSubmit={handleCreate} className="mt-8 space-y-8">
+        {error && <Notice tone="error">{error}</Notice>}
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block">
+            <span className="label">Nama perusahaan</span>
+            <input required value={name} onChange={(e) => handleNameChange(e.target.value)} placeholder="PT Nusantara Digital" className="field h-11" />
+          </label>
+          <label className="block">
+            <span className="label">Alamat workspace</span>
+            <input required value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="pt-nusantara-digital" className="field h-11" />
+          </label>
         </div>
 
-        <div>
-          <h1 className="text-xl font-bold text-white">Siapkan Workspace Perusahaan Anda</h1>
-          <p className="text-xs text-slate-400 mt-1">
-            Setiap workspace terisolasi penuh dengan PostgreSQL Row-Level Security (RLS).
-          </p>
-        </div>
-
-        {error && (
-          <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-300">
-            {error}
+        <fieldset>
+          <legend className="label">Paket</legend>
+          <div className="card divide-y divide-line overflow-hidden">
+            {PLANS.map((p) => {
+              const on = planTier === p.id;
+              return (
+                <label key={p.id} className={`relative flex cursor-pointer items-center gap-3 px-5 py-4 transition-colors duration-150 ${on ? 'bg-raised' : 'hover:bg-canvas'}`}>
+                  {on && <span className="cut left-2 top-1/2 -mt-2.5 h-5" />}
+                  <input type="radio" name="plan" checked={on} onChange={() => setPlanTier(p.id)} className="h-4 w-4 accent-ink" />
+                  <span className="flex-1">
+                    <span className="block text-sm font-medium">{p.name}</span>
+                    <span className="mt-0.5 block text-xs text-ink-3">{p.note}</span>
+                  </span>
+                  <span className="text-right text-[13px] font-medium tabular-nums">
+                    {p.price}
+                    <span className="block text-xs font-normal text-ink-3">per bulan</span>
+                  </span>
+                </label>
+              );
+            })}
           </div>
-        )}
+        </fieldset>
 
-        <form onSubmit={handleCreate} className="space-y-4 text-xs">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-slate-300 font-medium mb-1">Nama Perusahaan / Brand</label>
-              <input
-                type="text"
-                required
-                value={name}
-                onChange={(e) => handleNameChange(e.target.value)}
-                placeholder="PT Nusantara Digital"
-                className="w-full px-3 py-2.5 rounded-lg bg-[#0B0D11] border border-white/10 text-white"
-              />
-            </div>
-            <div>
-              <label className="block text-slate-300 font-medium mb-1">Workspace Slug</label>
-              <input
-                type="text"
-                required
-                value={slug}
-                onChange={(e) => setSlug(e.target.value)}
-                placeholder="pt-nusantara-digital"
-                className="w-full px-3 py-2.5 rounded-lg bg-[#0B0D11] border border-white/10 text-slate-300 font-mono"
-              />
-            </div>
+        <fieldset>
+          <legend className="text-sm font-medium">Hubungkan WhatsApp (opsional)</legend>
+          <p className="mt-1 text-[13px] text-ink-2">Bisa diisi nanti di Pengaturan</p>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            <label className="block">
+              <span className="label">Phone number ID</span>
+              <input value={phoneNumberId} onChange={(e) => setPhoneNumberId(e.target.value)} className="field h-11 tabular-nums" />
+            </label>
+            <label className="block">
+              <span className="label">Permanent access token</span>
+              <input type="password" autoComplete="off" value={accessToken} onChange={(e) => setAccessToken(e.target.value)} className="field h-11" />
+            </label>
           </div>
+        </fieldset>
 
-          <div>
-            <label className="block text-slate-300 font-medium mb-1.5">Pilih Paket Langganan</label>
-            <div className="grid grid-cols-3 gap-2.5">
-              {(
-                [
-                  { id: 'starter', title: 'Starter', price: 'Rp 499rb/bln', sub: '3 Agen • Tanpa AI' },
-                  { id: 'pro', title: 'Pro (Trial 14 Hr)', price: 'Rp 1,49jt/bln', sub: '15 Agen • Gemini AI' },
-                  { id: 'enterprise', title: 'Enterprise', price: 'Rp 4,99jt/bln', sub: 'Unlimited • Custom SLA' },
-                ] as const
-              ).map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setPlanTier(p.id)}
-                  className={`p-3 rounded-xl border text-left transition ${
-                    planTier === p.id
-                      ? 'bg-red-500/10 border-red-500 text-white'
-                      : 'bg-[#0B0D11] border-white/10 text-slate-400 hover:border-white/25'
-                  }`}
-                >
-                  <div className="font-bold text-xs">{p.title}</div>
-                  <div className="text-[11px] text-slate-200 mt-0.5">{p.price}</div>
-                  <div className="text-[10px] text-slate-500 mt-1">{p.sub}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="p-4 rounded-xl bg-[#0B0D11] border border-white/10 space-y-3">
-            <div className="font-semibold text-slate-200">
-              Opsional: Koneksi Awal WhatsApp Cloud API (Bisa diisi nanti di menu Settings)
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input
-                type="text"
-                value={phoneNumberId}
-                onChange={(e) => setPhoneNumberId(e.target.value)}
-                placeholder="Meta Phone Number ID"
-                className="px-3 py-2 rounded-lg bg-[#13161C] border border-white/10 text-white font-mono"
-              />
-              <input
-                type="password"
-                value={accessToken}
-                onChange={(e) => setAccessToken(e.target.value)}
-                placeholder="Meta Permanent Access Token"
-                className="px-3 py-2 rounded-lg bg-[#13161C] border border-white/10 text-white font-mono"
-              />
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={busy}
-            className="w-full py-3 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white font-semibold transition"
-          >
-            {busy ? 'Menyiapkan Database Tenant...' : 'Buat Workspace & Buka Dashboard'}
-          </button>
-        </form>
-      </div>
+        <button type="submit" disabled={busy} className="btn-primary h-11 w-full">
+          {busy ? 'Menyiapkan workspace' : 'Buat workspace'}
+        </button>
+      </form>
     </main>
   );
 }
