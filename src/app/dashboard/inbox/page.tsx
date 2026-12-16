@@ -381,7 +381,7 @@ function Inbox() {
   const tagOptions = Array.from(new Set([...CONTACT_TAGS, ...(contact?.tags || [])]));
 
   return (
-    <div className="flex h-full overflow-hidden">
+    <div className="anim-fade flex h-full overflow-hidden">
       {/* Conversation list */}
       <section
         aria-label="Daftar percakapan"
@@ -426,7 +426,7 @@ function Inbox() {
                   active ? 'bg-raised' : 'hover:bg-canvas'
                 }`}
               >
-                {active && <span className="cut left-1.5 top-5 h-5" />}
+                {active && <span className="anim-fade cut left-1.5 top-5 h-5" />}
                 <Avatar name={c.contacts?.full_name || '?'} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center justify-between gap-2">
@@ -467,7 +467,7 @@ function Inbox() {
       </section>
 
       {/* Active chat */}
-      <section aria-label="Percakapan aktif" className={`min-w-0 flex-1 flex-col md:flex ${mobileChat ? 'flex' : 'hidden'}`}>
+      <section aria-label="Percakapan aktif" className={`anim-forward min-w-0 flex-1 flex-col md:flex ${mobileChat ? 'flex' : 'hidden'}`}>
         {notice && (
           <div className="border-b border-line bg-white px-4 py-2">
             <Notice tone={notice.tone} onClose={() => setNotice(null)}>
@@ -533,7 +533,7 @@ function Inbox() {
                 return (
                   <React.Fragment key={m.id}>
                     {newDay && <div className="py-1 text-center text-xs text-ink-3">{formatDay(m.created_at)}</div>}
-                    <div className={`flex ${inbound ? 'justify-start' : 'justify-end'}`}>
+                    <div className={`anim-rise flex ${inbound ? 'justify-start' : 'justify-end'}`}>
                       <div
                         className={`max-w-[85%] rounded-xl px-4 py-3 sm:max-w-[68%] ${
                           inbound
@@ -618,11 +618,11 @@ function Inbox() {
       {activeConv && contact && (
         <>
           {profileOpen && (
-            <button type="button" aria-label="Tutup profil" onClick={() => setProfileOpen(false)} className="fixed inset-0 z-40 bg-nav/50 xl:hidden" />
+            <button type="button" aria-label="Tutup profil" onClick={() => setProfileOpen(false)} className="anim-fade fixed inset-0 z-40 bg-nav/50 xl:hidden" />
           )}
           <aside
             aria-label="Profil pelanggan"
-            className={`w-80 shrink-0 flex-col gap-6 overflow-y-auto border-l border-line bg-white p-5 xl:static xl:z-auto xl:flex ${
+            className={`anim-drawer w-80 shrink-0 flex-col gap-6 overflow-y-auto border-l border-line bg-white p-5 xl:static xl:z-auto xl:flex ${
               profileOpen ? 'fixed inset-y-0 right-0 z-50 flex max-w-[88vw]' : 'hidden'
             }`}
           >
@@ -683,7 +683,7 @@ function Inbox() {
                 )}
               </div>
               {dealOpen && (
-                <form onSubmit={handleCreateDeal} className="mb-3 mt-1 space-y-2">
+                <form onSubmit={handleCreateDeal} className="anim-rise mb-3 mt-1 space-y-2">
                   <input required autoFocus value={dealTitle} onChange={(e) => setDealTitle(e.target.value)} aria-label="Nama deal" placeholder="Nama deal" className="field" />
                   <input required type="number" min={0} value={dealValue} onChange={(e) => setDealValue(e.target.value)} aria-label="Nilai dalam rupiah" placeholder="Nilai (Rp)" className="field" />
                   <button type="submit" className="btn-primary w-full">
